@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mecánica Analítica PWA | Análisis de Sistemas Mecánicos</title>
+  <meta name="description" content="Aplicación web progresiva para análisis de torque, materiales, gravedad variable, evaluación y reportes académicos." />
+  <meta name="theme-color" content="#07111b" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:#050911; --bg-2:#09111d; --panel:#0c1625e8; --panel-2:#0f1b2ddf; --border:rgba(139,222,255,.2); --line:rgba(139,222,255,.12);
+      --text:#e8f7ff; --muted:#87a8bb; --cyan:#6ee7ff; --cyan-2:#20c9ff; --pink:#ff6a8b; --amber:#ffc766; --green:#85ffaf; --violet:#c18fff; --danger:#ff7d7d;
+      --shadow:0 0 0 1px rgba(110,231,255,.05), 0 14px 40px rgba(0,0,0,.36), 0 0 28px rgba(32,201,255,.06);
+      --display:'Orbitron', system-ui, sans-serif; --mono:'JetBrains Mono', ui-monospace, monospace; --body:'Inter', system-ui, sans-serif;
+      --radius:20px; --radius-sm:12px; --transition:180ms cubic-bezier(.16,1,.3,1);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+    body{min-height:100dvh;background:radial-gradient(circle at 20% 15%, rgba(32,201,255,.09), transparent 22%),radial-gradient(circle at 80% 10%, rgba(255,106,139,.05), transparent 18%),linear-gradient(180deg,#04070d,#07101a 55%,#050911);color:var(--text);font-family:var(--body);line-height:1.5}
+    img,canvas,svg{display:block;max-width:100%;height:auto}
+    button,input,select{font:inherit;color:inherit}
+    button{cursor:pointer;background:none;border:none;transition:transform var(--transition),box-shadow var(--transition),border-color var(--transition),background var(--transition)}
+    button:active{transform:scale(.98)}
+    :focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+    .app{width:min(100%,1680px);margin:0 auto;padding:18px}
+    .topbar,.panel{background:linear-gradient(180deg, rgba(15,27,45,.86), rgba(8,14,24,.92));backdrop-filter:blur(16px);border:1px solid var(--border);box-shadow:var(--shadow);position:relative;overflow:hidden}
+    .topbar::before,.panel::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg, transparent, rgba(110,231,255,.04), transparent);pointer-events:none}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-radius:22px;margin-bottom:18px}
+    .brand{display:flex;align-items:center;gap:14px}
+    .logo{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;border:1px solid rgba(110,231,255,.28);background:linear-gradient(135deg, rgba(110,231,255,.32), rgba(32,201,255,.14));box-shadow:0 0 24px rgba(32,201,255,.14)}
+    .brand h1{font-family:var(--display);font-size:clamp(1rem,.7rem + 1.1vw,1.5rem);letter-spacing:.06em;text-transform:uppercase}
+    .brand p{font-size:.9rem;color:var(--muted)}
+    .actions{display:flex;flex-wrap:wrap;gap:10px}
+    .btn,.chip,.unit-btn,.stepper{min-height:44px;padding:.72rem 1rem;border-radius:999px;border:1px solid var(--border);background:linear-gradient(180deg, rgba(13,24,39,.95), rgba(8,14,24,.95));color:var(--text)}
+    .btn:hover,.chip:hover,.unit-btn:hover,.stepper:hover{transform:translateY(-1px);box-shadow:0 0 0 1px rgba(110,231,255,.16),0 0 24px rgba(32,201,255,.12)}
+    .btn-primary{background:linear-gradient(180deg, rgba(32,201,255,.26), rgba(13,89,118,.28));color:#eafeff}
+    .layout{display:grid;grid-template-columns:1fr;gap:18px}
+    .panel{border-radius:24px}
+    .panel-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+    .panel-header h2{font-family:var(--display);font-size:1rem;letter-spacing:.08em;text-transform:uppercase}
+    .panel-header p{font-size:.9rem;color:var(--muted)}
+    .badge{display:inline-flex;align-items:center;gap:8px;padding:.38rem .8rem;border-radius:999px;font-size:.82rem;border:1px solid var(--border);color:var(--cyan);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+    .dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 16px var(--green)}
+    .panel-body{padding:18px}
+    .config-col,.viz-col,.data-col{display:grid;gap:16px}
+    .box,.kpi,.exam-card{background:linear-gradient(180deg, rgba(11,22,37,.95), rgba(8,14,24,.95));border:1px solid var(--border);clip-path:polygon(0 10px,10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px));box-shadow:inset 0 0 0 1px rgba(255,255,255,.02),0 0 22px rgba(32,201,255,.05)}
+    .box,.exam-card{padding:16px}
+    .box h3,.exam-card h3{font-family:var(--display);font-size:.95rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;color:var(--cyan)}
+    .muted{color:var(--muted);font-size:.9rem}
+    .field{display:grid;gap:8px}
+    .field-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .field label{font-weight:700}
+    .value,.mono,.formula{font-family:var(--mono);font-variant-numeric:tabular-nums}
+    .value{color:var(--cyan)}
+    .range-wrap{display:grid;grid-template-columns:44px 1fr 44px;gap:10px;align-items:center}
+    input[type="range"]{width:100%;accent-color:var(--cyan);min-height:44px;background:transparent}
+    input[type="text"],input[type="number"],select{min-height:44px;padding:.75rem .9rem;border-radius:14px;border:1px solid var(--border);background:rgba(5,10,16,.85);color:var(--text);width:100%}
+    .toggle-row,.segmented{display:flex;flex-wrap:wrap;gap:10px}
+    .chip.active,.unit-btn.active{border-color:rgba(110,231,255,.4);box-shadow:0 0 0 1px rgba(110,231,255,.18),0 0 24px rgba(32,201,255,.16);background:linear-gradient(180deg, rgba(32,201,255,.18), rgba(13,24,39,.98))}
+    .sim-wrap{padding:10px}
+    #simCanvas{width:100%;aspect-ratio:1/1;border-radius:20px;border:1px solid rgba(110,231,255,.12);background:radial-gradient(circle at center, rgba(32,201,255,.05), transparent 32%),linear-gradient(180deg,#07111d,#040912);touch-action:none}
+    .viz-toolbar{display:flex;flex-wrap:wrap;gap:10px;padding:0 10px 10px}
+    .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .kpi{padding:14px}
+    .kpi small{display:block;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+    .kpi strong{font-family:var(--mono);font-size:clamp(1rem,.85rem + .7vw,1.22rem);font-variant-numeric:tabular-nums}
+    .step-grid{display:grid;gap:12px}
+    .step-card{padding:14px;border:1px solid var(--border);border-radius:14px;background:rgba(10,18,28,.72)}
+    .step-card h4{font-family:var(--display);font-size:.84rem;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;color:var(--cyan)}
+    .answer-row{display:grid;grid-template-columns:1fr auto;gap:10px}
+    .exam-status{min-height:56px;display:grid;place-items:center;border-radius:14px;border:1px dashed var(--border);font-family:var(--mono)}
+    .exam-status.success{border-style:solid;color:var(--green);box-shadow:0 0 0 1px rgba(133,255,175,.18),0 0 28px rgba(133,255,175,.12)}
+    .exam-status.fail{border-style:solid;color:var(--danger);box-shadow:0 0 0 1px rgba(255,125,125,.14),0 0 28px rgba(255,125,125,.12)}
+    .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
+    .presentation .config-col,.presentation .data-col,.presentation .topbar .actions > :not(#presentationBtn){display:none}
+    .presentation .layout{grid-template-columns:1fr}
+    .presentation .viz-col{min-height:calc(100dvh - 140px)}
+    .presentation #simCanvas{aspect-ratio:auto;height:calc(100dvh - 230px)}
+    @media (min-width:1200px){.layout{grid-template-columns:minmax(300px,380px) minmax(560px,1fr) minmax(320px,420px)}}
+    @media (max-width:1199px) and (min-width:768px){.layout{grid-template-columns:1fr 1fr}.viz-col{grid-column:1 / -1}}
+    @media (max-width:767px){.app{padding:12px}.range-wrap{grid-template-columns:44px 1fr 44px}.answer-row{grid-template-columns:1fr}.topbar{align-items:flex-start;flex-direction:column}.actions{width:100%}}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  </style>
+</head>
+<body>
+  <div class="app" id="appRoot">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M5 18L12 5L19 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="5" r="1.8" fill="currentColor"/></svg>
+        </div>
+        <div>
+          <h1>Mecánica Analítica PWA</h1>
+          <p>Análisis institucional de sistemas mecánicos con materiales, gravedad variable y evaluación</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="installBtn" aria-label="Instalar aplicación web progresiva">Instalar PWA</button>
+        <button class="btn" id="presentationBtn" aria-label="Activar o desactivar modo de presentación">Presentación</button>
+        <button class="btn" id="fullscreenBtn" aria-label="Entrar o salir de pantalla completa">Pantalla completa</button>
+        <button class="btn" id="csvBtn" aria-label="Exportar CSV avanzado">CSV</button>
+        <button class="btn btn-primary" id="pdfBtn" aria-label="Generar reporte académico en PDF">Reporte PDF</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel config-col" aria-labelledby="configTitle">
+        <div class="panel-header">
+          <div>
+            <h2 id="configTitle">Configuración técnica</h2>
+            <p>Materiales, geometría, gravedad, accesibilidad y evaluación.</p>
+          </div>
+          <span class="badge"><span class="dot"></span> CONFIG</span>
+        </div>
+        <div class="panel-body">
+          <div class="box">
+            <h3>Perfil académico</h3>
+            <div class="field">
+              <label for="studentName">Nombre del estudiante</label>
+              <input id="studentName" type="text" placeholder="Escribe el nombre para el reporte PDF" aria-label="Nombre del estudiante para el reporte" />
+            </div>
+          </div>
+
+          <div class="box">
+            <h3>Sistema físico</h3>
+            <div class="field">
+              <label for="material">Material de las barras</label>
+              <select id="material" aria-label="Seleccionar material de las barras">
+                <option value="steel">Acero</option>
+                <option value="aluminum">Aluminio</option>
+                <option value="wood">Madera</option>
+                <option value="carbon">Fibra de carbono</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="gravityPreset">Entorno gravitacional</label>
+              <select id="gravityPreset" aria-label="Seleccionar entorno gravitacional">
+                <option value="earth">Tierra</option>
+                <option value="moon">Luna</option>
+                <option value="mars">Marte</option>
+                <option value="custom">Personalizado</option>
+              </select>
+            </div>
+            <div class="field">
+              <div class="field-row"><label for="gravity">Gravedad</label><span class="value" id="gravityVal"></span></div>
+              <div class="range-wrap">
+                <button class="stepper" data-step="gravity" data-dir="-1" aria-label="Disminuir gravedad">−</button>
+                <input type="range" id="gravity" min="0.5" max="20" step="0.1" value="9.81" aria-label="Control deslizante de gravedad" />
+                <button class="stepper" data-step="gravity" data-dir="1" aria-label="Aumentar gravedad">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="box">
+            <h3>Geometría y carga</h3>
+            <div class="field">
+              <div class="field-row"><label for="xB">Offset X de B</label><span class="value" id="xBVal"></span></div>
+              <div class="range-wrap">
+                <button class="stepper" data-step="xB" data-dir="-1" aria-label="Reducir offset horizontal de B">−</button>
+                <input type="range" id="xB" min="10" max="120" step="1" value="42" aria-label="Control deslizante offset horizontal de B" />
+                <button class="stepper" data-step="xB" data-dir="1" aria-label="Aumentar offset horizontal de B">+</button>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-row"><label for="yB">Offset Y de B</label><span class="value" id="yBVal"></span></div>
+              <div class="range-wrap">
+                <button class="stepper" data-step="yB" data-dir="-1" aria-label="Reducir offset vertical de B">−</button>
+                <input type="range" id="yB" min="20" max="140" step="1" value="56" aria-label="Control deslizante offset vertical de B" />
+                <button class="stepper" data-step="yB" data-dir="1" aria-label="Aumentar offset vertical de B">+</button>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-row"><label for="yA">Altura de A</label><span class="value" id="yAVal"></span></div>
+              <div class="range-wrap">
+                <button class="stepper" data-step="yA" data-dir="-1" aria-label="Reducir altura del punto A">−</button>
+                <input type="range" id="yA" min="40" max="160" step="1" value="88" aria-label="Control deslizante altura de A" />
+                <button class="stepper" data-step="yA" data-dir="1" aria-label="Aumentar altura del punto A">+</button>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-row"><label for="forceMag">Fuerza</label><span class="value" id="forceVal"></span></div>
+              <div class="range-wrap">
+                <button class="stepper" data-step="forceMag" data-dir="-1" aria-label="Reducir magnitud de la fuerza">−</button>
+                <input type="range" id="forceMag" min="0.5" max="6" step="0.1" value="2.5" aria-label="Control deslizante fuerza aplicada" />
+                <button class="stepper" data-step="forceMag" data-dir="1" aria-label="Aumentar magnitud de la fuerza">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="box">
+            <h3>Accesibilidad y modo</h3>
+            <div class="segmented">
+              <button class="unit-btn active" id="unitSI" aria-label="Cambiar al sistema internacional">SI</button>
+              <button class="unit-btn" id="unitEN" aria-label="Cambiar al sistema inglés">Inglés</button>
+            </div>
+            <div class="toggle-row" style="margin-top:10px">
+              <button class="chip" id="colorBlindBtn" aria-pressed="false" aria-label="Activar o desactivar modo para daltonismo">Daltonismo</button>
+              <button class="chip" id="examToggle" aria-pressed="false" aria-label="Activar o desactivar modo evaluación">Evaluación</button>
+              <button class="chip" id="randomizeBtn" aria-label="Generar escenario aleatorio">Caso aleatorio</button>
+            </div>
+            <p class="muted" id="unitHelper" style="margin-top:10px"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel viz-col" aria-labelledby="vizTitle">
+        <div class="panel-header">
+          <div>
+            <h2 id="vizTitle">Visualización 2.5D</h2>
+            <p>Canvas central con etiquetas contextuales, patrones y estado compartible por URL.</p>
+          </div>
+          <span class="badge"><span class="dot"></span> VISUAL</span>
+        </div>
+        <div class="sim-wrap">
+          <canvas id="simCanvas" width="1000" height="1000" tabindex="0" aria-label="Canvas de simulación mecánica. Usa teclado o arrastre para modificar el sistema."></canvas>
+        </div>
+        <div class="viz-toolbar">
+          <button class="chip active" data-toggle="showForce" aria-pressed="true" aria-label="Mostrar u ocultar vector de fuerza">F</button>
+          <button class="chip active" data-toggle="showR" aria-pressed="true" aria-label="Mostrar u ocultar vector posición">r</button>
+          <button class="chip active" data-toggle="showTorque" aria-pressed="true" aria-label="Mostrar u ocultar vector de torque">τ</button>
+          <button class="chip active" data-toggle="showPerp" aria-pressed="true" aria-label="Mostrar u ocultar brazo perpendicular">d⊥</button>
+          <button class="chip" data-toggle="showComponents" aria-pressed="false" aria-label="Mostrar u ocultar componentes cartesianas">Fx/Fy</button>
+          <button class="chip" data-toggle="showWeights" aria-pressed="false" aria-label="Mostrar u ocultar pesos de barras">Pesos</button>
+          <button class="chip active" data-toggle="showLabels" aria-pressed="true" aria-label="Mostrar u ocultar etiquetas flotantes">Labels</button>
+        </div>
+      </section>
+
+      <section class="panel data-col" aria-labelledby="dataTitle">
+        <div class="panel-header">
+          <div>
+            <h2 id="dataTitle">Análisis en tiempo real</h2>
+            <p>Resultados, componentes, evaluación y trazabilidad matemática.</p>
+          </div>
+          <span class="badge"><span class="dot"></span> DATA</span>
+        </div>
+        <div class="panel-body">
+          <div class="kpis hidden-when-exam">
+            <article class="kpi"><small>Fuerza</small><strong id="forceKpi"></strong></article>
+            <article class="kpi"><small>Brazo d⊥</small><strong id="leverKpi"></strong></article>
+            <article class="kpi"><small>Torque total</small><strong id="momentKpi"></strong></article>
+            <article class="kpi"><small>Sentido</small><strong id="senseKpi"></strong></article>
+            <article class="kpi"><small>Fx</small><strong id="fxKpi"></strong></article>
+            <article class="kpi"><small>Fy</small><strong id="fyKpi"></strong></article>
+            <article class="kpi"><small>Peso AB</small><strong id="wabKpi"></strong></article>
+            <article class="kpi"><small>Peso BC</small><strong id="wbcKpi"></strong></article>
+          </div>
+
+          <div class="box hidden-when-exam" style="margin-top:16px">
+            <h3>Desglose matemático</h3>
+            <p class="formula" id="formulaText"></p>
+            <p class="muted" style="margin-top:8px">La suma algebraica de momentos escalares alrededor de C integra la fuerza aplicada y los pesos de las barras uniformes, cuyos centros de masa están en los puntos medios [web:34][web:41].</p>
+          </div>
+
+          <div class="box hidden-when-exam" style="margin-top:16px">
+            <h3>Interpretación</h3>
+            <div class="step-grid">
+              <article class="step-card"><h4>Paso 1</h4><p id="step1Text"></p></article>
+              <article class="step-card"><h4>Paso 2</h4><p id="step2Text"></p></article>
+              <article class="step-card"><h4>Paso 3</h4><p id="step3Text"></p></article>
+              <article class="step-card"><h4>Paso 4</h4><p id="step4Text"></p></article>
+            </div>
+          </div>
+
+          <div class="exam-card" id="examWrap" style="margin-top:16px; display:none;">
+            <h3>Modo evaluación</h3>
+            <p id="examPrompt" class="muted"></p>
+            <div class="answer-row" style="margin-top:10px">
+              <input id="examAnswer" type="number" step="any" placeholder="Ingresa el torque calculado" aria-label="Ingresar respuesta de torque en modo evaluación" />
+              <button class="btn btn-primary" id="checkExamBtn" aria-label="Verificar respuesta del modo evaluación">Verificar</button>
+            </div>
+            <div class="muted" id="examUnitLabel" style="margin-top:10px"></div>
+            <div class="exam-status" id="examStatus" style="margin-top:10px">Esperando respuesta</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const { jsPDF } = window.jspdf;
+      const MATERIALS = {
+        steel: { name:'Acero', density:7850 },
+        aluminum: { name:'Aluminio', density:2700 },
+        wood: { name:'Madera', density:700 },
+        carbon: { name:'Fibra de carbono', density:2000 }
+      };
+      const GRAVITY_PRESETS = { earth:9.81, moon:1.62, mars:3.71, custom:null };
+      const BAR_AREA = 0.00012;
+      const FT_PER_M = 3.28084;
+      const LBF_PER_KN = 224.81;
+      const FTLBF_PER_KNM = 737.56;
+
+      const canvas = document.getElementById('simCanvas');
+      const ctx = canvas.getContext('2d', { alpha:false, desynchronized:true });
+      const $ = id => document.getElementById(id);
+      const ui = {
+        studentName:$('studentName'), material:$('material'), gravityPreset:$('gravityPreset'), gravity:$('gravity'), gravityVal:$('gravityVal'),
+        xB:$('xB'), yB:$('yB'), yA:$('yA'), forceMag:$('forceMag'), xBVal:$('xBVal'), yBVal:$('yBVal'), yAVal:$('yAVal'), forceVal:$('forceVal'),
+        forceKpi:$('forceKpi'), leverKpi:$('leverKpi'), momentKpi:$('momentKpi'), senseKpi:$('senseKpi'), fxKpi:$('fxKpi'), fyKpi:$('fyKpi'), wabKpi:$('wabKpi'), wbcKpi:$('wbcKpi'),
+        formulaText:$('formulaText'), step1Text:$('step1Text'), step2Text:$('step2Text'), step3Text:$('step3Text'), step4Text:$('step4Text'),
+        unitSI:$('unitSI'), unitEN:$('unitEN'), unitHelper:$('unitHelper'), colorBlindBtn:$('colorBlindBtn'), examToggle:$('examToggle'), randomizeBtn:$('randomizeBtn'),
+        examWrap:$('examWrap'), examAnswer:$('examAnswer'), examPrompt:$('examPrompt'), examUnitLabel:$('examUnitLabel'), examStatus:$('examStatus'), checkExamBtn:$('checkExamBtn'),
+        installBtn:$('installBtn'), presentationBtn:$('presentationBtn'), fullscreenBtn:$('fullscreenBtn'), csvBtn:$('csvBtn'), pdfBtn:$('pdfBtn'), appRoot:$('appRoot')
+      };
+
+      const toggles = { showForce:true, showR:true, showTorque:true, showPerp:true, showComponents:false, showWeights:false, showLabels:true };
+      const state = {
+        xB_mm:42, yB_mm:56, yA_mm:88, force_kN:2.5, material:'steel', gravity:9.81, gravityPreset:'earth', unit:'si', colorBlind:false, exam:false, presentation:false,
+        dragging:false, pointerId:null, deferredPrompt:null, examTarget:0, lastDiagnosis:'',
+        smooth:{ xB_mm:42, yB_mm:56, yA_mm:88, force_kN:2.5 }, prevTorqueSign:0
+      };
+
+      const hist = [];
+      let width = 1000, height = 1000, dpr = Math.min(window.devicePixelRatio || 1, 2), raf = 0;
+
+      const clamp = (v,min,max)=>Math.max(min,Math.min(max,v));
+      const lerp = (a,b,t)=>a + (b-a)*t;
+      const mmToM = mm => mm/1000;
+      const mToFt = m => m*FT_PER_M;
+      const kNToLbf = kN => kN*LBF_PER_KN;
+      const kNmToFtLbf = kNm => kNm*FTLBF_PER_KNM;
+      const sub = (a,b)=>({x:a.x-b.x,y:a.y-b.y});
+      const add = (a,b)=>({x:a.x+b.x,y:a.y+b.y});
+      const mul = (v,s)=>({x:v.x*s,y:v.y*s});
+      const len = v=>Math.hypot(v.x,v.y);
+      const norm = v=>{ const l=len(v)||1; return {x:v.x/l,y:v.y/l}; };
+      const mid = (a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+
+      function createPWAAssets(){
+        const manifest = {
+          name:'Mecánica Analítica PWA', short_name:'MecAnalítica', display:'standalone', start_url:location.pathname + location.search, background_color:'#07111b', theme_color:'#07111b', icons:[{ src:'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="24" fill="#07111b"/><path d="M28 96L64 28L100 96" stroke="#6ee7ff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="64" cy="28" r="8" fill="#ffc766"/></svg>`), sizes:'128x128', type:'image/svg+xml' }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type:'application/json' });
+        const manifestURL = URL.createObjectURL(manifestBlob);
+        const link = document.createElement('link');
+        link.rel = 'manifest'; link.href = manifestURL; document.head.appendChild(link);
+
+        if('serviceWorker' in navigator){
+          const swCode = `self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>self.clients.claim());self.addEventListener('fetch',()=>{});`;
+          const swBlob = new Blob([swCode], { type:'text/javascript' });
+          const swURL = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swURL).catch(()=>{});
+        }
+      }
+
+      function resizeCanvas(){
+        const rect = canvas.getBoundingClientRect();
+        width = Math.max(320, Math.round(rect.width));
+        height = Math.max(320, Math.round(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width*dpr); canvas.height = Math.round(height*dpr);
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+      }
+
+      function smoothTick(){
+        state.smooth.xB_mm = lerp(state.smooth.xB_mm, state.xB_mm, 0.18);
+        state.smooth.yB_mm = lerp(state.smooth.yB_mm, state.yB_mm, 0.18);
+        state.smooth.yA_mm = lerp(state.smooth.yA_mm, state.yA_mm, 0.18);
+        state.smooth.force_kN = lerp(state.smooth.force_kN, state.force_kN, 0.18);
+      }
+
+      function scene(useSmooth=true){
+        const src = useSmooth ? state.smooth : state;
+        const margin = Math.min(width,height)*0.08;
+        const origin = { x: width*0.55, y: height*0.56 };
+        const scale = Math.min((width-2*margin)/(150+80),(height-2*margin)/(200+90));
+        const C = { x: origin.x, y: origin.y };
+        const A = { x: origin.x, y: origin.y - src.yA_mm*scale };
+        const B = { x: origin.x - src.xB_mm*scale, y: origin.y + src.yB_mm*scale };
+        return { origin, scale, A, B, C, src };
+      }
+
+      function projectToLine(P,A,B){ const AB=sub(B,A), AP=sub(P,A), ab2=AB.x*AB.x+AB.y*AB.y || 1; const t=(AP.x*AB.x+AP.y*AB.y)/ab2; return add(A,mul(AB,t)); }
+      function distPointToLine(P,A,B){ const AB=sub(B,A), AP=sub(P,A); return Math.abs(AB.x*AP.y-AB.y*AP.x)/(len(AB)||1); }
+      function scalarMoment(rx,ry,Fx,Fy){ return rx*Fy - ry*Fx; }
+
+      function physics(useSmooth=true){
+        const s = scene(useSmooth);
+        const src = s.src;
+        const AB = sub(s.B,s.A);
+        const uF = norm(AB);
+        const F = src.force_kN;
+        const Fx = F*uF.x; const Fy = F*uF.y;
+        const rB = { x:mmToM(-src.xB_mm), y:mmToM(src.yB_mm) };
+        const MF = scalarMoment(rB.x, rB.y, Fx, Fy);
+        const dPerp = Math.abs(MF)/(F || 1e-9);
+        const LAB = Math.hypot(src.xB_mm, src.yA_mm + src.yB_mm)/1000;
+        const LBC = Math.hypot(src.xB_mm, src.yB_mm)/1000;
+        const rho = MATERIALS[state.material].density;
+        const mAB = rho * BAR_AREA * LAB;
+        const mBC = rho * BAR_AREA * LBC;
+        const WAB = (mAB * state.gravity)/1000;
+        const WBC = (mBC * state.gravity)/1000;
+        const cmAB = { x:mmToM(-src.xB_mm/2), y:mmToM((src.yB_mm - src.yA_mm)/2) };
+        const cmBC = { x:mmToM(-src.xB_mm/2), y:mmToM(src.yB_mm/2) };
+        const MWAB = scalarMoment(cmAB.x, cmAB.y, 0, WAB);
+        const MWBC = scalarMoment(cmBC.x, cmBC.y, 0, WBC);
+        const MTotal = MF + MWAB + MWBC;
+        return { s, F, Fx, Fy, uF, MF, dPerp, LAB, LBC, rho, mAB, mBC, WAB, WBC, MWAB, MWBC, MTotal, midAB:mid(s.A,s.B), midBC:mid(s.B,s.C), foot:projectToLine(s.C,s.A,s.B), u_x:uF.x, u_y:uF.y };
+      }
+
+      function formatLength(m){ return state.unit==='si' ? `${m.toFixed(3)} m` : `${mToFt(m).toFixed(3)} ft`; }
+      function formatForce(kN){ return state.unit==='si' ? `${kN.toFixed(2)} kN` : `${kNToLbf(kN).toFixed(1)} lb`; }
+      function formatTorque(kNm){ return state.unit==='si' ? `${Math.abs(kNm).toFixed(3)} kN·m` : `${Math.abs(kNmToFtLbf(kNm)).toFixed(2)} ft·lbf`; }
+      function coordLabel(xm, ym){ return state.unit==='si' ? `(${xm.toFixed(3)}, ${ym.toFixed(3)}) m` : `(${mToFt(xm).toFixed(3)}, ${mToFt(ym).toFixed(3)}) ft`; }
+      function lengthControlLabel(mm){ return state.unit==='si' ? `${(mm/1000).toFixed(3)} m` : `${mToFt(mm/1000).toFixed(3)} ft`; }
+      function torqueUnitLabel(){ return state.unit==='si' ? 'kN·m' : 'ft·lbf'; }
+
+      function updateURL(){
+        const params = new URLSearchParams();
+        params.set('f', state.force_kN.toFixed(2));
+        params.set('xb', state.xB_mm);
+        params.set('yb', state.yB_mm);
+        params.set('ya', state.yA_mm);
+        params.set('mat', state.material);
+        params.set('g', state.gravity.toFixed(2));
+        params.set('u', state.unit);
+        params.set('cb', state.colorBlind ? '1' : '0');
+        history.replaceState(null, '', `${location.pathname}?${params.toString()}`);
+      }
+
+      function loadURL(){
+        const p = new URLSearchParams(location.search);
+        if(p.get('f')) state.force_kN = clamp(parseFloat(p.get('f')) || 2.5, 0.5, 6);
+        if(p.get('xb')) state.xB_mm = clamp(parseFloat(p.get('xb')) || 42, 10, 120);
+        if(p.get('yb')) state.yB_mm = clamp(parseFloat(p.get('yb')) || 56, 20, 140);
+        if(p.get('ya')) state.yA_mm = clamp(parseFloat(p.get('ya')) || 88, 40, 160);
+        if(p.get('mat') && MATERIALS[p.get('mat')]) state.material = p.get('mat');
+        if(p.get('g')) state.gravity = clamp(parseFloat(p.get('g')) || 9.81, 0.5, 20);
+        if(p.get('u') === 'en') state.unit = 'en';
+        if(p.get('cb') === '1') state.colorBlind = true;
+        state.smooth.xB_mm = state.xB_mm; state.smooth.yB_mm = state.yB_mm; state.smooth.yA_mm = state.yA_mm; state.smooth.force_kN = state.force_kN;
+      }
+
+      function updateUI(raw){
+        ui.material.value = state.material; ui.gravityPreset.value = state.gravityPreset; ui.gravity.value = state.gravity; ui.xB.value = state.xB_mm; ui.yB.value = state.yB_mm; ui.yA.value = state.yA_mm; ui.forceMag.value = state.force_kN;
+        ui.gravityVal.textContent = `${state.gravity.toFixed(2)} m/s²`;
+        ui.xBVal.textContent = lengthControlLabel(state.xB_mm); ui.yBVal.textContent = lengthControlLabel(state.yB_mm); ui.yAVal.textContent = lengthControlLabel(state.yA_mm); ui.forceVal.textContent = formatForce(state.force_kN);
+        ui.forceKpi.textContent = formatForce(raw.F); ui.leverKpi.textContent = formatLength(raw.dPerp); ui.momentKpi.textContent = formatTorque(raw.MTotal); ui.senseKpi.textContent = raw.MTotal >= 0 ? 'ANTIHORARIO' : 'HORARIO'; ui.fxKpi.textContent = formatForce(raw.Fx); ui.fyKpi.textContent = formatForce(raw.Fy); ui.wabKpi.textContent = formatForce(raw.WAB); ui.wbcKpi.textContent = formatForce(raw.WBC);
+        ui.formulaText.textContent = `M_C = ${formatTorque(raw.MF)} + ${formatTorque(raw.MWAB)} + ${formatTorque(raw.MWBC)} = ${formatTorque(raw.MTotal)}`;
+        ui.step1Text.textContent = `La dirección de la fuerza sigue la barra AB, por lo que el vector unitario de su línea de acción es u = (${raw.u_x.toFixed(4)}, ${raw.u_y.toFixed(4)}).`;
+        ui.step2Text.textContent = `Las componentes rectangulares son Fx = ${formatForce(raw.Fx)} y Fy = ${formatForce(raw.Fy)}, obtenidas al proyectar la fuerza sobre los ejes cartesianos [web:41].`;
+        ui.step3Text.textContent = `Con material ${MATERIALS[state.material].name} y densidad ${raw.rho} kg/m³, las barras adquieren masas y pesos propios que generan momentos adicionales respecto de C [web:67].`;
+        ui.step4Text.textContent = `La gravedad se parametriza para Tierra, Luna, Marte o un valor personalizado, modificando directamente los pesos y el torque total del sistema [web:66][web:69].`;
+        ui.unitHelper.textContent = state.unit==='si' ? 'Mostrando fuerza en kN, longitud en m y torque en kN·m.' : 'Mostrando fuerza en lb, longitud en ft y torque en ft·lbf.';
+        ui.examPrompt.textContent = 'Calcula el torque total respecto de C con los datos visibles. El sistema valida con tolerancia del 0.5%.';
+        ui.examUnitLabel.textContent = `Unidad esperada: ${torqueUnitLabel()}`;
+        state.examTarget = state.unit==='si' ? raw.MTotal : kNmToFtLbf(raw.MTotal);
+      }
+
+      function rr(x,y,w,h,r){ const R=Math.min(r,w/2,h/2); ctx.beginPath(); ctx.moveTo(x+R,y); ctx.arcTo(x+w,y,x+w,y+h,R); ctx.arcTo(x+w,y+h,x,y+h,R); ctx.arcTo(x,y+h,x,y,R); ctx.arcTo(x,y,x+w,y,R); ctx.closePath(); }
+      function drawPatternLine(a,b,color,widthLine=4,pattern='solid'){
+        ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=widthLine; ctx.lineCap='round';
+        if(pattern==='dashed') ctx.setLineDash([10,8]);
+        if(pattern==='dotted') ctx.setLineDash([2,8]);
+        ctx.shadowColor=color; ctx.shadowBlur=16;
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+        ctx.restore();
+      }
+      function drawArrow(a,b,color,widthLine=4,label='',pattern='solid'){
+        const head=14, dx=b.x-a.x, dy=b.y-a.y, ang=Math.atan2(dy,dx);
+        drawPatternLine(a,b,color,widthLine,pattern);
+        ctx.save(); ctx.fillStyle=color; ctx.shadowColor=color; ctx.shadowBlur=16; ctx.beginPath(); ctx.moveTo(b.x,b.y); ctx.lineTo(b.x-head*Math.cos(ang-Math.PI/7), b.y-head*Math.sin(ang-Math.PI/7)); ctx.lineTo(b.x-head*Math.cos(ang+Math.PI/7), b.y-head*Math.sin(ang+Math.PI/7)); ctx.closePath(); ctx.fill(); if(label){ ctx.font='700 16px Orbitron, sans-serif'; ctx.fillText(label,(a.x+b.x)/2+8,(a.y+b.y)/2-8); } ctx.restore();
+      }
+      function drawJoint(p, rad, fill, stroke){ ctx.save(); ctx.fillStyle=fill; ctx.strokeStyle=stroke; ctx.lineWidth=3; ctx.shadowColor=stroke; ctx.shadowBlur=18; ctx.beginPath(); ctx.arc(p.x,p.y,rad,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore(); }
+      function drawBar(p1,p2,t,fill,stroke){ const dx=p2.x-p1.x, dy=p2.y-p1.y, L=Math.hypot(dx,dy)||1, nx=-dy/L, ny=dx/L, h=t/2; const proj={x:10,y:18}; ctx.save(); ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.moveTo(p1.x+nx*h+proj.x,p1.y+ny*h+proj.y); ctx.lineTo(p2.x+nx*h+proj.x,p2.y+ny*h+proj.y); ctx.lineTo(p2.x-nx*h+proj.x,p2.y-ny*h+proj.y); ctx.lineTo(p1.x-nx*h+proj.x,p1.y-ny*h+proj.y); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.save(); ctx.fillStyle=fill; ctx.strokeStyle=stroke; ctx.lineWidth=2; ctx.shadowColor='rgba(110,231,255,.12)'; ctx.shadowBlur=12; ctx.beginPath(); ctx.moveTo(p1.x+nx*h,p1.y+ny*h); ctx.lineTo(p2.x+nx*h,p2.y+ny*h); ctx.lineTo(p2.x-nx*h,p2.y-ny*h); ctx.lineTo(p1.x-nx*h,p1.y-ny*h); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
+      function drawFloatingLabel(text,p,color,dy=-24){ ctx.save(); ctx.font='600 12px JetBrains Mono, monospace'; const padX=10,h=24,w=ctx.measureText(text).width + padX*2; const x=p.x - w/2, y=p.y + dy - h/2; ctx.fillStyle='rgba(7,15,26,.92)'; ctx.strokeStyle=color; rr(x,y,w,h,10); ctx.fill(); ctx.stroke(); ctx.fillStyle='#eafcff'; ctx.fillText(text,x+padX,y+16); ctx.restore(); }
+
+      function draw(){
+        smoothTick();
+        const raw = physics(false);
+        const p = physics(true);
+        updateUI(raw);
+        ctx.clearRect(0,0,width,height); ctx.fillStyle='#050911'; ctx.fillRect(0,0,width,height);
+
+        ctx.strokeStyle='rgba(110,231,255,.05)'; ctx.lineWidth=1; const step=Math.max(28,Math.round(width/20));
+        for(let x=0;x<=width;x+=step){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,height); ctx.stroke(); }
+        for(let y=0;y<=height;y+=step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(width,y); ctx.stroke(); }
+
+        const s = p.s;
+        const railGap=58, railTop=Math.max(34,s.A.y-180), railBottom=s.A.y+42, railW=18;
+        ctx.save(); ctx.fillStyle='rgba(203,185,151,.9)'; rr(s.A.x-railGap-railW/2,railTop,railW,railBottom-railTop,12); ctx.fill(); rr(s.A.x+railGap-railW/2,railTop,railW,railBottom-railTop,12); ctx.fill(); ctx.restore();
+        ctx.save(); ctx.fillStyle='rgba(120,205,225,.92)'; ctx.strokeStyle='rgba(220,245,255,.8)'; ctx.lineWidth=2; rr(s.A.x-70,s.A.y-18,140,58,10); ctx.fill(); ctx.stroke(); ctx.restore();
+
+        drawBar(s.A,s.B,20,'rgba(100,198,229,.85)','rgba(195,247,255,.72)');
+        drawBar(s.B,s.C,24,'rgba(121,168,245,.85)','rgba(210,232,255,.75)');
+
+        const patterns = state.colorBlind ? { force:'dashed', r:'solid', torque:'dotted', perp:'dashed', weights:'dotted' } : { force:'solid', r:'solid', torque:'solid', perp:'dashed', weights:'solid' };
+
+        if(toggles.showR) drawArrow(s.C,s.B,'rgba(133,255,175,.92)',4,'r',patterns.r);
+        if(toggles.showForce){ const L=72 + p.F*20; const fend={ x:s.B.x + p.uF.x*L, y:s.B.y + p.uF.y*L }; drawArrow(s.B,fend,'rgba(255,106,139,.95)',5,'F',patterns.force); drawPatternLine({x:s.A.x-p.uF.x*320,y:s.A.y-p.uF.y*320},{x:s.B.x+p.uF.x*320,y:s.B.y+p.uF.y*320},'rgba(255,106,139,.32)',2,'dashed'); }
+        if(toggles.showComponents){ const scaleComp=42; const px={ x:s.B.x + Math.sign(p.Fx || 1)*Math.abs(p.Fx)*scaleComp, y:s.B.y }; const py={ x:s.B.x, y:s.B.y + Math.sign(p.Fy || 1)*Math.abs(p.Fy)*scaleComp }; drawArrow(s.B,px,'rgba(255,170,190,.95)',3,'Fx',state.colorBlind?'dashed':'solid'); drawArrow(s.B,py,'rgba(255,200,215,.95)',3,'Fy',state.colorBlind?'dotted':'solid'); }
+        if(toggles.showPerp && !state.exam){ drawPatternLine(s.C,p.foot,'rgba(255,199,102,.92)',2,patterns.perp); drawFloatingLabel(`d⊥ ${formatLength(raw.dPerp)}`, {x:(s.C.x+p.foot.x)/2, y:(s.C.y+p.foot.y)/2}, 'rgba(255,199,102,.95)', -10); }
+        if(toggles.showWeights){ const wabLen=Math.max(24,p.WAB*8000), wbcLen=Math.max(24,p.WBC*8000); drawArrow(p.midAB,{x:p.midAB.x,y:p.midAB.y + wabLen},'rgba(193,143,255,.95)',4,'Wab',patterns.weights); drawArrow(p.midBC,{x:p.midBC.x,y:p.midBC.y + wbcLen},'rgba(193,143,255,.95)',4,'Wbc',patterns.weights); }
+        if(toggles.showTorque && !state.exam){ const cw=p.MTotal < 0, radius=72 + Math.min(60, Math.abs(p.MTotal)*18); const start=cw ? -0.35*Math.PI : 0.85*Math.PI, end=cw ? 0.9*Math.PI : -0.4*Math.PI; ctx.save(); ctx.strokeStyle='rgba(255,199,102,.95)'; ctx.lineWidth=5; if(patterns.torque==='dotted') ctx.setLineDash([3,8]); ctx.beginPath(); ctx.arc(s.C.x,s.C.y,radius,start,end,cw); ctx.stroke(); ctx.restore(); }
+
+        drawJoint(s.A,11,'rgba(219,245,251,.94)','rgba(110,231,255,.9)'); drawJoint(s.C,12,'rgba(223,232,255,.95)','rgba(255,199,102,.9)'); drawJoint(s.B,12,'rgba(216,235,255,.96)','rgba(110,180,255,.95)');
+        ctx.save(); ctx.fillStyle='rgba(255,255,255,.88)'; ctx.font='italic 700 20px Georgia, serif'; ctx.fillText('A',s.A.x-28,s.A.y+26); ctx.fillText('B',s.B.x-20,s.B.y+30); ctx.fillText('C',s.C.x+16,s.C.y+12); ctx.restore();
+        if(toggles.showLabels){ drawFloatingLabel(`A ${coordLabel(0, -state.smooth.yA_mm/1000)}`, s.A, 'rgba(110,231,255,.95)', -42); drawFloatingLabel(`B ${coordLabel(-state.smooth.xB_mm/1000, state.smooth.yB_mm/1000)}`, s.B, 'rgba(110,180,255,.95)', 40); drawFloatingLabel(`C ${coordLabel(0, 0)}`, s.C, 'rgba(255,199,102,.95)', 36); }
+      }
+
+      function loop(){
+        draw();
+        const diff = Math.abs(state.smooth.xB_mm-state.xB_mm) + Math.abs(state.smooth.yB_mm-state.yB_mm) + Math.abs(state.smooth.yA_mm-state.yA_mm) + Math.abs(state.smooth.force_kN-state.force_kN);
+        if(diff > 0.01 || state.dragging){ raf = requestAnimationFrame(loop); }
+        else { raf = 0; draw(); }
+      }
+      function requestRender(){ if(!raf) raf = requestAnimationFrame(loop); }
+
+      function syncRawToUI(){
+        ui.xB.value = state.xB_mm; ui.yB.value = state.yB_mm; ui.yA.value = state.yA_mm; ui.forceMag.value = state.force_kN; ui.material.value = state.material; ui.gravity.value = state.gravity; ui.gravityPreset.value = state.gravityPreset;
+        ui.unitSI.classList.toggle('active', state.unit==='si'); ui.unitEN.classList.toggle('active', state.unit==='en'); ui.colorBlindBtn.classList.toggle('active', state.colorBlind); ui.colorBlindBtn.setAttribute('aria-pressed', String(state.colorBlind));
+      }
+
+      function syncAll(){ syncRawToUI(); updateURL(); requestRender(); }
+
+      function applyStep(id, dir){ const el=ui[id]; const step=parseFloat(el.step || '1'); const min=parseFloat(el.min); const max=parseFloat(el.max); el.value = clamp(parseFloat(el.value) + dir*step, min, max).toFixed(step < 1 ? 1 : 0); fromInputs(); }
+      function fromInputs(){ state.xB_mm = +ui.xB.value; state.yB_mm = +ui.yB.value; state.yA_mm = +ui.yA.value; state.force_kN = +ui.forceMag.value; state.gravity = +ui.gravity.value; state.material = ui.material.value; state.gravityPreset = ui.gravityPreset.value; syncAll(); }
+
+      function setGravityPreset(name){ state.gravityPreset = name; if(GRAVITY_PRESETS[name] !== null) state.gravity = GRAVITY_PRESETS[name]; syncAll(); }
+      function randomizeCase(){ state.xB_mm = Math.round(20 + Math.random()*80); state.yB_mm = Math.round(28 + Math.random()*92); state.yA_mm = Math.round(60 + Math.random()*70); state.force_kN = +(1 + Math.random()*4.8).toFixed(1); state.material = ['steel','aluminum','wood','carbon'][Math.floor(Math.random()*4)]; syncAll(); ui.examAnswer.value=''; ui.examStatus.textContent='Esperando respuesta'; ui.examStatus.className='exam-status'; }
+
+      function setExam(on){ state.exam = on; ui.examToggle.classList.toggle('active', on); ui.examToggle.setAttribute('aria-pressed', String(on)); ui.examWrap.style.display = on ? 'grid' : 'none'; document.querySelectorAll('.hidden-when-exam').forEach(el => el.style.display = on ? 'none' : 'block'); if(on) randomizeCase(); requestRender(); }
+      function diagnoseAnswer(val, target){ const signWrong = Math.sign(val) !== 0 && Math.sign(target) !== 0 && Math.sign(val) !== Math.sign(target) && Math.abs(Math.abs(val)-Math.abs(target))/Math.max(Math.abs(target),1e-9) < 0.02; if(signWrong) return 'Revisa el signo del momento: probablemente invertiste el sentido horario/antihorario.'; const magErr = Math.abs(Math.abs(val)-Math.abs(target))/Math.max(Math.abs(target),1e-9); if(magErr > 0.2) return 'El error es grande: revisa la distancia perpendicular y la contribución del peso de las barras.'; return 'El valor está cerca, pero revisa componentes, unidades y suma algebraica de momentos.'; }
+      function checkExam(){ const val=parseFloat(ui.examAnswer.value); if(!isFinite(val)){ ui.examStatus.textContent='Ingresa un valor numérico válido'; ui.examStatus.className='exam-status fail'; return; } const target = state.examTarget; const err = Math.abs(val-target)/Math.max(Math.abs(target), 1e-9); if(err <= 0.005){ ui.examStatus.textContent='Correcto: respuesta dentro de 0.5%'; ui.examStatus.className='exam-status success'; } else { ui.examStatus.textContent = diagnoseAnswer(val, target); ui.examStatus.className='exam-status fail'; } }
+
+      function pointerPos(e){ const r=canvas.getBoundingClientRect(); return { x:e.clientX-r.left, y:e.clientY-r.top }; }
+      function dragToB(p){ const s=scene(false); state.xB_mm = clamp(Math.round(-(p.x-s.C.x)/s.scale), 10, 120); state.yB_mm = clamp(Math.round((p.y-s.C.y)/s.scale), 20, 140); syncAll(); }
+
+      function keyboardNudge(dx,dy){ state.xB_mm = clamp(state.xB_mm + dx, 10, 120); state.yB_mm = clamp(state.yB_mm + dy, 20, 140); syncAll(); }
+
+      function exportCSV(){
+        const raw = physics(false);
+        const rows = [[
+          'timestamp','student','material','gravity','xB_mm','yB_mm','yA_mm','force_kN','ux','uy','Fx_kN','Fy_kN','WAB_kN','WBC_kN','M_force_kNm','M_AB_kNm','M_BC_kNm','M_total_kNm'
+        ],[
+          new Date().toISOString(), ui.studentName.value || '', MATERIALS[state.material].name, state.gravity.toFixed(2), state.xB_mm, state.yB_mm, state.yA_mm, state.force_kN.toFixed(2), raw.u_x.toFixed(6), raw.u_y.toFixed(6), raw.Fx.toFixed(6), raw.Fy.toFixed(6), raw.WAB.toFixed(6), raw.WBC.toFixed(6), raw.MF.toFixed(6), raw.MWAB.toFixed(6), raw.MWBC.toFixed(6), raw.MTotal.toFixed(6)
+        ]];
+        const csv = rows.map(r=>r.join(',')).join('\n');
+        const blob = new Blob([csv], { type:'text/csv;charset=utf-8;' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'analisis_mecanico_avanzado.csv'; a.click(); URL.revokeObjectURL(a.href);
+      }
+
+      async function generatePDF(){
+        const raw = physics(false);
+        const doc = new jsPDF({ unit:'pt', format:'a4' });
+        const img = canvas.toDataURL('image/png', 1.0);
+        const student = ui.studentName.value || 'Sin nombre';
+        const date = new Date().toLocaleString();
+        doc.setFillColor(7,17,27); doc.rect(0,0,595,842,'F');
+        doc.setTextColor(230,247,255); doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.text('Reporte Académico de Sistemas Mecánicos', 40, 40);
+        doc.setFontSize(10); doc.setFont('helvetica','normal');
+        doc.text(`Estudiante: ${student}`, 40, 62); doc.text(`Fecha: ${date}`, 40, 78); doc.text(`Material: ${MATERIALS[state.material].name}`, 40, 94); doc.text(`Gravedad: ${state.gravity.toFixed(2)} m/s²`, 40, 110);
+        doc.addImage(img, 'PNG', 40, 130, 240, 240);
+        doc.setFont('courier','normal'); doc.setFontSize(10);
+        const lines = [
+          'Diagrama de cuerpo libre y configuración actual:',
+          `A = (0, ${(-state.yA_mm/1000).toFixed(3)}) m`,
+          `B = (${(-state.xB_mm/1000).toFixed(3)}, ${(state.yB_mm/1000).toFixed(3)}) m`,
+          `C = (0, 0) m`,
+          `u = (${raw.u_x.toFixed(5)}, ${raw.u_y.toFixed(5)})`,
+          `F = ${raw.F.toFixed(3)} kN`,
+          `Fx = ${raw.Fx.toFixed(5)} kN`,
+          `Fy = ${raw.Fy.toFixed(5)} kN`,
+          `W_AB = ${raw.WAB.toFixed(5)} kN`,
+          `W_BC = ${raw.WBC.toFixed(5)} kN`,
+          `M_F = ${raw.MF.toFixed(5)} kN·m`,
+          `M_W(AB) = ${raw.MWAB.toFixed(5)} kN·m`,
+          `M_W(BC) = ${raw.MWBC.toFixed(5)} kN·m`,
+          `M_total = ${raw.MTotal.toFixed(5)} kN·m`
+        ];
+        let y = 150;
+        lines.forEach(line => { doc.text(line, 310, y); y += 16; });
+        doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text('Desarrollo paso a paso', 40, 400);
+        doc.setFont('helvetica','normal'); doc.setFontSize(10);
+        const paragraphs = [
+          '1) Se identifica la dirección de la fuerza a lo largo de la barra AB y se calcula su vector unitario.',
+          '2) Se proyecta la fuerza en componentes rectangulares Fx y Fy para el análisis cartesiano del momento.',
+          '3) Se calcula la masa de cada barra a partir de su material, longitud y área transversal constante, y luego su peso con W = m·g.',
+          '4) Se ubica el centro de masa de cada barra en su punto medio y se calcula su contribución al momento respecto de C.',
+          '5) Se suman algebraicamente el momento de la fuerza aplicada y los momentos gravitacionales para obtener el torque total.'
+        ];
+        paragraphs.forEach(p => { const split = doc.splitTextToSize(p, 500); doc.text(split, 40, y); y += split.length * 14 + 10; });
+        doc.save(`reporte_mecanica_${student.replace(/\s+/g,'_')}.pdf`);
+      }
+
+      function setPresentation(on){ state.presentation = on; ui.appRoot.classList.toggle('presentation', on); requestRender(); }
+      function installPWA(){ if(state.deferredPrompt){ state.deferredPrompt.prompt(); state.deferredPrompt.userChoice.finally(()=> state.deferredPrompt = null); } }
+
+      function loop(){ draw(); const diff = Math.abs(state.smooth.xB_mm-state.xB_mm)+Math.abs(state.smooth.yB_mm-state.yB_mm)+Math.abs(state.smooth.yA_mm-state.yA_mm)+Math.abs(state.smooth.force_kN-state.force_kN); if(diff > 0.01 || state.dragging){ raf = requestAnimationFrame(loop); } else { raf = 0; draw(); } }
+      function requestRender(){ if(!raf) raf = requestAnimationFrame(loop); }
+
+      loadURL(); createPWAAssets(); syncRawToUI();
+      window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); state.deferredPrompt = e; ui.installBtn.style.display = 'inline-flex'; });
+
+      ['input','change'].forEach(evt => { ui.xB.addEventListener(evt, fromInputs, {passive:true}); ui.yB.addEventListener(evt, fromInputs, {passive:true}); ui.yA.addEventListener(evt, fromInputs, {passive:true}); ui.forceMag.addEventListener(evt, fromInputs, {passive:true}); ui.gravity.addEventListener(evt, () => { state.gravityPreset='custom'; fromInputs(); }, {passive:true}); ui.material.addEventListener(evt, fromInputs, {passive:true}); ui.studentName.addEventListener(evt, updateURL, {passive:true}); });
+      document.querySelectorAll('[data-step]').forEach(btn => btn.addEventListener('click', () => applyStep(btn.dataset.step, Number(btn.dataset.dir))));
+      document.querySelectorAll('[data-toggle]').forEach(btn => btn.addEventListener('click', () => { const key=btn.dataset.toggle; toggles[key]=!toggles[key]; btn.classList.toggle('active', toggles[key]); btn.setAttribute('aria-pressed', String(toggles[key])); requestRender(); }));
+      ui.gravityPreset.addEventListener('change', e => setGravityPreset(e.target.value));
+      ui.unitSI.addEventListener('click', () => { state.unit='si'; syncAll(); });
+      ui.unitEN.addEventListener('click', () => { state.unit='en'; syncAll(); });
+      ui.colorBlindBtn.addEventListener('click', () => { state.colorBlind = !state.colorBlind; syncAll(); });
+      ui.examToggle.addEventListener('click', () => setExam(!state.exam));
+      ui.randomizeBtn.addEventListener('click', randomizeCase);
+      ui.checkExamBtn.addEventListener('click', checkExam);
+      ui.examAnswer.addEventListener('keydown', e => { if(e.key === 'Enter') checkExam(); });
+      ui.installBtn.addEventListener('click', installPWA);
+      ui.presentationBtn.addEventListener('click', () => setPresentation(!state.presentation));
+      ui.fullscreenBtn.addEventListener('click', async () => { try { if(!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch(e){} });
+      ui.csvBtn.addEventListener('click', exportCSV);
+      ui.pdfBtn.addEventListener('click', generatePDF);
+
+      canvas.addEventListener('pointerdown', e => { state.dragging=true; state.pointerId=e.pointerId; canvas.setPointerCapture(e.pointerId); dragToB(pointerPos(e)); });
+      canvas.addEventListener('pointermove', e => { if(state.dragging && e.pointerId===state.pointerId) dragToB(pointerPos(e)); });
+      const endDrag = e => { if(e.pointerId===state.pointerId){ state.dragging=false; state.pointerId=null; requestRender(); } };
+      canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+      canvas.addEventListener('keydown', e => { if(e.key==='ArrowLeft') keyboardNudge(1,0); if(e.key==='ArrowRight') keyboardNudge(-1,0); if(e.key==='ArrowUp') keyboardNudge(0,-1); if(e.key==='ArrowDown') keyboardNudge(0,1); });
+      function keyboardNudge(dx,dy){ state.xB_mm = clamp(state.xB_mm + dx, 10, 120); state.yB_mm = clamp(state.yB_mm + dy, 20, 140); syncAll(); }
+
+      window.addEventListener('resize', () => { resizeCanvas(); requestRender(); }, {passive:true});
+      window.addEventListener('orientationchange', () => { resizeCanvas(); requestRender(); }, {passive:true});
+
+      resizeCanvas();
+      syncAll();
+      requestRender();
+    })();
+  </script>
+</body>
+</html>
